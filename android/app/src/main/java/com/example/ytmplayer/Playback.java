@@ -176,8 +176,7 @@ public final class Playback {
     }
 
     private void maybeAutoplay() {
-        if (loadingRadio || player.getShuffleModeEnabled()
-                || player.getRepeatMode() != Player.REPEAT_MODE_OFF) return;
+        if (loadingRadio || player.getRepeatMode() != Player.REPEAT_MODE_OFF) return;
         int remaining = player.getMediaItemCount() - player.getCurrentMediaItemIndex() - 1;
         Item cur = current();
         if (cur == null || remaining > 1) return;

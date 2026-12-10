@@ -1,6 +1,7 @@
 package com.example.ytmplayer;
 
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -10,6 +11,7 @@ import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
 
@@ -25,7 +27,11 @@ public class PlayerActivity extends AppCompatActivity implements Playback.Listen
     private Playback pb;
     private ImageView cover, play, shuffle, repeat;
     private TextView title, artist, pos, dur, lyricsText;
-    private View lyricsScroll;
+    private ScrollView lyricsScroll;
+    private LinearLayout lyricsBox;
+    private List<Api.LyricLine> lyricLines;
+    private final java.util.List<TextView> lyricViews = new java.util.ArrayList<>();
+    private int activeLyric = -1;
     private SeekBar seek;
     private boolean dragging, lyricsOn;
     private String shownId, lyricsFor;
@@ -34,7 +40,7 @@ public class PlayerActivity extends AppCompatActivity implements Playback.Listen
     private final Runnable tick = new Runnable() {
         @Override public void run() {
             progress();
-            h.postDelayed(this, 500);
+            h.postDelayed(this, (lyricsOn && lyricLines != null) ? 250 : 500);
         }
     };
 
@@ -53,9 +59,10 @@ public class PlayerActivity extends AppCompatActivity implements Playback.Listen
         seek = findViewById(R.id.p_seek);
         lyricsText = findViewById(R.id.lyrics_text);
         lyricsScroll = findViewById(R.id.lyrics_scroll);
+        lyricsBox = findViewById(R.id.lyrics_box);
 
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        side = Math.min(dm.widthPixels - Ui.dp(this, 48), (int) (dm.heightPixels * 0.40f));
+        side = Math.min(dm.widthPixels - Ui.dp(this, 32), (int) (dm.heightPixels * 0.42f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(side, side);
         lp.gravity = Gravity.CENTER_HORIZONTAL;
         lp.topMargin = Ui.dp(this, 8);
@@ -131,6 +138,7 @@ public class PlayerActivity extends AppCompatActivity implements Playback.Listen
             pos.setText(Ui.fmt(p));
             seek.setProgress((int) (1000L * p / d));
             seek.setSecondaryProgress((int) (1000L * pb.player.getBufferedPosition() / d));
+            if (lyricsOn) syncLyrics(p);
         }
     }
 
@@ -141,19 +149,90 @@ public class PlayerActivity extends AppCompatActivity implements Playback.Listen
         if (lyricsOn && it != null && !it.id.equals(lyricsFor)) loadLyrics(it);
     }
 
+    private void resetLyricsView(String msg) {
+        lyricLines = null;
+        lyricViews.clear();
+        activeLyric = -1;
+        lyricsBox.removeAllViews();
+        lyricsBox.addView(lyricsText);
+        lyricsText.setVisibility(View.VISIBLE);
+        lyricsText.setText(msg);
+        lyricsScroll.scrollTo(0, 0);
+    }
+
     private void loadLyrics(final Item it) {
         lyricsFor = it.id;
-        lyricsText.setText("Memuat lirik…");
+        resetLyricsView("Memuat lirik…");
         Api.lyrics(this, it.id, new Api.Cb<Api.Lyrics>() {
             @Override public void ok(Api.Lyrics r) {
                 if (!it.id.equals(lyricsFor)) return;
-                lyricsText.setText(r.lyrics == null || r.lyrics.isEmpty() ? "Lirik tidak tersedia" : r.lyrics);
+                if (r != null && r.synced && r.lines != null && !r.lines.isEmpty()) {
+                    lyricLines = r.lines;
+                    lyricViews.clear();
+                    activeLyric = -1;
+                    lyricsBox.removeAllViews();
+                    int padV = Ui.dp(PlayerActivity.this, 6);
+                    int sp = Ui.dp(PlayerActivity.this, 64);
+                    View topSp = new View(PlayerActivity.this);
+                    topSp.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, sp));
+                    lyricsBox.addView(topSp);
+                    for (int i = 0; i < r.lines.size(); i++) {
+                        final Api.LyricLine ln = r.lines.get(i);
+                        TextView tv = new TextView(PlayerActivity.this);
+                        tv.setLayoutParams(new LinearLayout.LayoutParams(
+                                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                        tv.setPadding(0, padV, 0, padV);
+                        tv.setText(ln.text);
+                        tv.setTextSize(15f);
+                        tv.setTextColor(0x80FFFFFF);
+                        tv.setLineSpacing(Ui.dp(PlayerActivity.this, 2), 1f);
+                        tv.setOnClickListener(v -> {
+                            pb.player.seekTo(ln.t);
+                            syncLyrics(ln.t);
+                        });
+                        lyricsBox.addView(tv);
+                        lyricViews.add(tv);
+                    }
+                    View botSp = new View(PlayerActivity.this);
+                    botSp.setLayoutParams(new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, sp));
+                    lyricsBox.addView(botSp);
+                    lyricsScroll.post(() -> syncLyrics(pb.player.getCurrentPosition()));
+                } else {
+                    String txt = (r == null || r.lyrics == null || r.lyrics.isEmpty()) ? "Lirik tidak tersedia" : r.lyrics;
+                    resetLyricsView(txt);
+                }
             }
 
             @Override public void err(String m) {
-                if (it.id.equals(lyricsFor)) lyricsText.setText("Lirik tidak tersedia");
+                if (it.id.equals(lyricsFor)) resetLyricsView("Lirik tidak tersedia");
             }
         });
+    }
+
+    private void syncLyrics(long posMs) {
+        if (lyricLines == null || lyricViews.isEmpty()) return;
+        int idx = -1;
+        long target = posMs + 150;
+        for (int i = 0; i < lyricLines.size(); i++) {
+            if (lyricLines.get(i).t <= target) idx = i;
+            else break;
+        }
+        if (idx == activeLyric) return;
+        if (activeLyric >= 0 && activeLyric < lyricViews.size()) {
+            TextView prev = lyricViews.get(activeLyric);
+            prev.setTextColor(0x80FFFFFF);
+            prev.setTypeface(null, Typeface.NORMAL);
+            prev.setTextSize(15f);
+        }
+        activeLyric = idx;
+        if (idx >= 0 && idx < lyricViews.size()) {
+            final TextView cur = lyricViews.get(idx);
+            cur.setTextColor(0xFFFFFFFF);
+            cur.setTypeface(null, Typeface.BOLD);
+            cur.setTextSize(17f);
+            int y = cur.getTop() - (lyricsScroll.getHeight() / 2) + (cur.getHeight() / 2);
+            lyricsScroll.smoothScrollTo(0, Math.max(0, y));
+        }
     }
 
     private void showQueue() {

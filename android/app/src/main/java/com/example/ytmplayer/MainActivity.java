@@ -24,7 +24,8 @@ import java.util.List;
 
 public class MainActivity extends AppCompatActivity implements Playback.Listener {
     private Playback pb;
-    private View mini;
+    private View mini, topBar, bottomNav;
+    private boolean kbOpen;
     private ProgressBar miniProg;
     private ImageView miniCover, miniPlay;
     private TextView miniTitle, miniArtist;
@@ -52,6 +53,21 @@ public class MainActivity extends AppCompatActivity implements Playback.Listener
         setContentView(R.layout.activity_main);
         pb = Playback.get(this);
         mini = findViewById(R.id.mini);
+        topBar = findViewById(R.id.top_bar);
+        bottomNav = findViewById(R.id.bottom_nav);
+        final View rootMain = findViewById(R.id.root_main);
+        rootMain.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            android.graphics.Rect r = new android.graphics.Rect();
+            rootMain.getWindowVisibleDisplayFrame(r);
+            int screenH = rootMain.getRootView().getHeight();
+            boolean open = (screenH - r.bottom) > screenH * 0.18;
+            if (open != kbOpen) {
+                kbOpen = open;
+                topBar.setVisibility(kbOpen ? View.GONE : View.VISIBLE);
+                bottomNav.setVisibility(kbOpen ? View.GONE : View.VISIBLE);
+                mini.setVisibility(!kbOpen && pb.current() != null ? View.VISIBLE : View.GONE);
+            }
+        });
         miniProg = findViewById(R.id.mini_progress);
         miniCover = findViewById(R.id.mini_cover);
         miniPlay = findViewById(R.id.mini_play);
@@ -130,7 +146,7 @@ public class MainActivity extends AppCompatActivity implements Playback.Listener
 
     @Override public void onChange() {
         Item it = pb.current();
-        mini.setVisibility(it == null ? View.GONE : View.VISIBLE);
+        mini.setVisibility((it == null || kbOpen) ? View.GONE : View.VISIBLE);
         if (it != null) {
             miniTitle.setText(it.title);
             miniArtist.setText(it.subtitle);

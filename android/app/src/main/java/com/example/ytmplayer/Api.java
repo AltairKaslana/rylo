@@ -327,7 +327,8 @@ public final class Api {
     public static class Section { public String title; public List<Item> items; }
     public static class Home { public List<Section> sections; }
     public static class Detail { public String kind, id, title, subtitle, thumb; public List<Item> tracks; }
-    public static class Lyrics { public String lyrics; }
+    public static class LyricLine { public long t; public String text; }
+    public static class Lyrics { public String lyrics; public boolean synced; public java.util.List<LyricLine> lines; }
     public static class Suggest { public java.util.List<String> items; }
     public static class Ok { public boolean ok; public boolean fav; }
 

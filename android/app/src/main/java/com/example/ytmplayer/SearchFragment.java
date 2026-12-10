@@ -21,7 +21,7 @@ public class SearchFragment extends BaseFragment {
     private final Handler h = new Handler(Looper.getMainLooper());
     private Runnable pending;
     private String lastSuggest = "";
-    private View recentPanel, recentEmpty, resultsWrap;
+    private View recentPanel, recentEmpty, resultsWrap, chipBar;
     private TextView recentClear;
     private RecyclerView recentList;
     private Adapters_Recent.SongAdapter songAdapter;
@@ -42,6 +42,7 @@ public class SearchFragment extends BaseFragment {
         recentClear = v.findViewById(R.id.recentClear);
         recentList = v.findViewById(R.id.recentList);
         resultsWrap = v.findViewById(R.id.resultsWrap);
+        chipBar = v.findViewById(R.id.chip_bar);
         recentList.setLayoutManager(new LinearLayoutManager(requireContext()));
 
         // Daftar lagu rata: setiap baris langsung lagu (thumbnail + judul), ketuk
@@ -119,6 +120,7 @@ public class SearchFragment extends BaseFragment {
             @Override public void ok(Api.Suggest r) {
                 if (!isAdded() || !text.equals(q.getText().toString().trim())) return;
                 if (r.items == null || r.items.isEmpty()) return;
+                if (chipBar != null) chipBar.setVisibility(View.GONE);
                 list.setAdapter(new Adapters.Suggests(r.items, new Adapters.Suggests.OnPick() {
                     @Override public void pick(String s) {
                         q.setText(s);
@@ -139,6 +141,7 @@ public class SearchFragment extends BaseFragment {
     /** true = kotak pencarian kosong, tampilkan panel lagu terakhir. */
     private void paintRecent(boolean kosong) {
         if (recentPanel == null) return;
+        if (kosong && chipBar != null) chipBar.setVisibility(View.VISIBLE);
         recentPanel.setVisibility(kosong ? View.VISIBLE : View.GONE);
         // Panel "lagu terakhir" dan daftar hasil pencarian itu BERGANTIAN, bukan
         // berdampingan. Kalau keduanya terlihat, layar terbelah 50/50 dan separuh
@@ -180,6 +183,7 @@ public class SearchFragment extends BaseFragment {
         if (s.isEmpty()) { paintRecent(true); return; }
         cancel();
         Api.rememberSearch(requireContext(), s, KINDS[sel], null);   // pencarian tanpa lagu spesifik
+        if (chipBar != null) chipBar.setVisibility(View.VISIBLE);
         paintRecent(false);
         InputMethodManager imm = (InputMethodManager) requireContext().getSystemService(Context.INPUT_METHOD_SERVICE);
         if (imm != null) imm.hideSoftInputFromWindow(q.getWindowToken(), 0);
