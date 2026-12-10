@@ -59,7 +59,7 @@ public final class Api {
      * Jalur cadangan TLS: stunnel di box memakai sertifikat RSA sendiri (dipin di Net.java).
      * Dipakai bila HTTPS Cloudflare gagal karena HP lama tidak mendukung cipher ECDSA.
      */
-    private static final String BORE_HOST = "bore.pub";
+    private static final String BORE_HOST = "129.225.5.221";
 
     /**
      * Port tunnel TLS (stunnel). HANYA ini yang masih hidup.
@@ -380,7 +380,7 @@ public final class Api {
         // Alamat http:// yang tersimpan dari versi lama (v6.1 ke bawah memaksa
         // skema http untuk apa pun yang diketik tanpa skema) tidak dipakai lagi:
         // token sesi tidak boleh melintas tanpa enkripsi. Pakai alamat bawaan.
-        if (isPlainUrl(srv)) srv = Prefs.DEFAULT_SERVER;
+        if (isPlainUrl(srv) || "bore.pub".equalsIgnoreCase(hostOf(srv))) srv = Prefs.DEFAULT_SERVER;
         if (!Prefs.altTls(c)) return srv;
         if (hasFallback(hostOf(srv))) return boreBase(c);
         return srv;

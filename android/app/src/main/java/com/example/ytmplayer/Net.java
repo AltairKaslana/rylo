@@ -147,7 +147,7 @@ public final class Net {
                 // Jalur cadangan: host tidak akan pernah cocok dengan CN sertifikat
                 // relay, jadi pin-lah yang menentukan. Dicek lebih dulu supaya
                 // urutan ini tidak bergantung pada perilaku verifier bawaan KitKat.
-                if ("bore.pub".equalsIgnoreCase(host) && cocokPinRelay(session)) return true;
+                if (("129.225.5.221".equalsIgnoreCase(host) || "bore.pub".equalsIgnoreCase(host)) && cocokPinRelay(session)) return true;
                 try { return dflt.verify(host, session); } catch (Throwable ignored) { }
                 return false;
             }
